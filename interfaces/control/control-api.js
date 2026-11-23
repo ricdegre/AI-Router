@@ -78,6 +78,18 @@ export class ControlApi {
     return settings;
   }
 
+  // Browser lands here after signing in to a connection's OAuth page.
+  async oauthCallback(state, params) {
+    const entry = this.services.oauthFlows?.pending.get(state);
+    if (!entry) return { ok: false, message: 'This sign-in link is unknown or expired. Go back to AI Router and click Connect again.' };
+    if (params.get('error')) { entry.status = 'failed'; await this.services.auditLog.record('profile_sign_in_failed', { profile_id: entry.profileId, provider_id: entry.connectionId }); return { ok: false, message: 'The service did not allow the sign-in. Go back to AI Router and try again.' }; }
+    try {
+      await this.services.providerRegistry.get(entry.connectionId).completeOAuth(state, params.get('code'));
+      await this.services.auditLog.record('profile_sign_in_completed', { profile_id: entry.profileId, provider_id: entry.connectionId });
+      return { ok: true, message: 'Signed in. You can close this tab and go back to AI Router.' };
+    } catch (error) { entry.status = 'failed'; return { ok: false, message: `${error.code ?? 'SIGN_IN_FAILED'}: ${error.message}` }; }
+  }
+
   async status() {
     const [projects, tasks, providers, profiles, settings, decisionEngine] = await Promise.all([
       this.services.projectRegistry.list(), this.services.taskStore.list(), this.providers(), this.services.profileRegistry.list(), this.settingsStore.load(), this.services.routingPolicy.status()
@@ -373,7 +385,7 @@ export class ControlApi {
         if (typeof adapter.connect !== 'function') throw new AiRouterError('This provider does not support profile authentication.', 'PROVIDER_CONNECT_NOT_SUPPORTED');
         await this.services.profileRegistry.updateConnection(profileId, { status: 'connecting', enabled: false });
         try {
-          const connected = await adapter.connect({ profile_id: profileId, credential: body?.credential, reconnect: action === 'reconnect' });
+          const connected = await adapter.connect({ profile_id: profileId, credential: body?.credential, callback_base: this.callbackBase ?? null, reconnect: action === 'reconnect' });
           if (connected.status === 'auth-pending') {
             const updated = await this.services.profileRegistry.updateConnection(profileId, { status: 'auth-pending', enabled: false, auth_mode: connected.auth_mode ?? adapter.authenticationModes()[0] ?? profile.auth_mode });
             await this.services.auditLog.record('profile_authentication_started', { profile_id: profileId, provider_id: profile.provider_id });

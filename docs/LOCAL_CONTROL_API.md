@@ -65,6 +65,7 @@ This is localhost protection, not multi-user authentication. Do not reverse-prox
 | `GET /api/connections/presets` | Ready-made connection starting points |
 | `POST /api/connections` | Create or update a connection (non-secret settings only) and register it at once |
 | `POST /api/connections/:id/delete` | Delete a connection that no profile uses |
+| `GET /oauth/callback/:state` | Page the browser returns to after an OAuth sign-in; it finishes the sign-in for the waiting profile. Not under `/api/`, takes no nonce, and accepts only a state started by Connect in the last 15 minutes. |
 | `POST /api/profiles/:profile/connect` | Authenticate the profile through its adapter (see below) |
 | `POST /api/profiles/:profile/reconnect` | Repeat authentication, keeping the previous state if it fails |
 | `POST /api/profiles/:profile/auth-status` | Poll an interactive sign-in that returned `auth-pending` |

@@ -1,6 +1,6 @@
-// The three request formats ("dialects") that cover almost every model API:
+// The request formats ("dialects") that cover almost every model API:
 // openai (chat/completions, used by most services and local servers), anthropic (messages)
-// and gemini (generateContent). Each dialect only builds requests and reads responses;
+// gemini (generateContent) and bedrock (Converse, further down). Each dialect only builds requests and reads responses;
 // transport, errors and credentials live in ApiConnectionProvider.
 
 const DEFAULT_MAX_TOKENS = 16_000;
@@ -14,7 +14,7 @@ function splitSystem(messages) {
 const openai = {
   authHeaders: (key) => (key ? { Authorization: `Bearer ${key}` } : {}),
   modelsPath: 'models',
-  modelList: (result) => (Array.isArray(result?.data) ? result.data : null),
+  modelList: (result) => (Array.isArray(result) ? result : Array.isArray(result?.data) ? result.data : null),
   modelFacts(model) {
     const modalities = [...(model.architecture?.input_modalities ?? []), ...(model.architecture?.output_modalities ?? [])];
     const params = model.supported_parameters;
@@ -85,5 +85,29 @@ const gemini = {
   chatResponse: (result, model) => ({ output: (result?.candidates?.[0]?.content?.parts ?? []).map((part) => part.text ?? '').join(''), model, usage: result?.usageMetadata ?? null })
 };
 
-export const DIALECTS = Object.freeze({ openai, anthropic, gemini });
+// Amazon Bedrock Converse API. Models are listed by the control-plane host (bedrock.*),
+// requests go to the runtime host (bedrock-runtime.*); both are signed for "bedrock".
+const bedrock = {
+  authHeaders: (key) => (key ? { Authorization: `Bearer ${key}` } : {}),
+  signingService: 'bedrock',
+  modelsPath: (baseUrl) => new URL('/foundation-models?byOutputModality=TEXT', baseUrl.href.replace('://bedrock-runtime.', '://bedrock.')).href,
+  modelList: (result) => (Array.isArray(result?.modelSummaries) ? result.modelSummaries.filter((model) => (model.inferenceTypesSupported ?? ['ON_DEMAND']).includes('ON_DEMAND')) : null),
+  modelFacts: (model) => ({
+    id: model.modelId, display_name: model.modelName ?? model.modelId, family: model.providerName ?? null, context_size: null,
+    tool_support: null, structured_output_support: null, reasoning_support: null,
+    vision: Array.isArray(model.inputModalities) ? model.inputModalities.includes('IMAGE') : null, embedding: /embed/i.test(model.modelId ?? ''), pricing: null
+  }),
+  imagePart: (mime, base64) => ({ image: { format: mime.split('/')[1].replace('jpg', 'jpeg'), source: { bytes: base64 } } }),
+  textPart: (value) => ({ text: value }),
+  chatRequest({ model, messages, maxTokens }) {
+    const { system, rest } = splitSystem(messages);
+    const body = { messages: rest.map((message) => ({ role: message.role === 'assistant' ? 'assistant' : 'user', content: Array.isArray(message.content) ? message.content : [{ text: text(message.content) }] })) };
+    if (system) body.system = [{ text: system }];
+    if (maxTokens) body.inferenceConfig = { maxTokens };
+    return { path: `model/${encodeURIComponent(model)}/converse`, body };
+  },
+  chatResponse: (result, model) => ({ output: (result?.output?.message?.content ?? []).map((block) => block.text ?? '').join(''), model, usage: result?.usage ?? null })
+};
+
+export const DIALECTS = Object.freeze({ openai, anthropic, gemini, bedrock });
 export const DIALECT_IDS = Object.freeze(Object.keys(DIALECTS));

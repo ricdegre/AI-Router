@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { access, mkdir } from 'node:fs/promises';
+import { access, mkdir, readFile } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import { promisify } from 'node:util';
 import path from 'node:path';
@@ -102,6 +102,19 @@ export async function resolveExecutablePath(executable, options = {}) {
   return null;
 }
 
+// Windows cannot start .cmd/.bat files without a shell. npm shims are started as
+// `node <script>`; other batch files go through cmd.exe only when no argument contains a
+// character cmd.exe would interpret.
+export async function launchCommand(resolvedPath, args, { platform = process.platform, read = readFile, comspec = process.env.ComSpec } = {}) {
+  if (platform !== 'win32' || !/\.(?:cmd|bat)$/i.test(resolvedPath)) return { command: resolvedPath, args, verbatim: false };
+  const text = await read(resolvedPath, 'utf8').catch(() => '');
+  const shim = text.match(/"%~?dp0%?\\([^"]+\.(?:c|m)?js)"/i);
+  if (shim) return { command: process.execPath, args: [path.win32.join(path.win32.dirname(resolvedPath), shim[1]), ...args], verbatim: false };
+  if ([resolvedPath, ...args].some((arg) => /[&|<>^%!"\r\n()]/.test(String(arg)))) throw new ProviderError('This batch-file command has an argument that cmd.exe would interpret. Point the executable to the program itself.', 'CLI_BATCH_ARGUMENT_UNSAFE', { failureCategory: 'execution_failure' });
+  const line = [resolvedPath, ...args].map((arg) => (/\s/.test(arg) ? `"${arg}"` : arg)).join(' ');
+  return { command: comspec || 'cmd.exe', args: ['/d', '/s', '/c', `"${line}"`], verbatim: true };
+}
+
 export class CliWorker {
   constructor({ providerId, executable, dataRoot, run = null, env = process.env, spawnProcess = spawn }) { this.providerId = providerId; this.executable = executable; this.dataRoot = path.resolve(dataRoot); this.runOverride = run; this.env = env; this.spawnProcess = spawnProcess; this.resolvedExecutable = null; }
   workspace(profileId, purpose = 'worker') { return resolveWithin(this.dataRoot, 'provider-workers', this.providerId, profileId, purpose); }
@@ -117,7 +130,8 @@ export class CliWorker {
     const diagnostics = await this.diagnostics();
     if (!diagnostics.found) throw new ProviderError(`${this.executable} is not installed.`, 'PROVIDER_CLI_NOT_INSTALLED', { providerId: this.providerId, failureCategory: 'provider_unavailable', details: diagnostics });
     try {
-      const result = await execFileAsync(diagnostics.resolved_executable, args, { cwd, env, windowsHide: true, timeout: options.timeoutMs ?? 30_000, maxBuffer: 2 * 1024 * 1024 });
+      const launch = await launchCommand(diagnostics.resolved_executable, args);
+      const result = await execFileAsync(launch.command, launch.args, { cwd, env, windowsHide: true, windowsVerbatimArguments: launch.verbatim, timeout: options.timeoutMs ?? 30_000, maxBuffer: 2 * 1024 * 1024 });
       return { stdout: result.stdout ?? '', stderr: result.stderr ?? '', exitCode: 0 };
     } catch (error) {
       if (error.code === 'ENOENT') { this.resolvedExecutable = null; throw new ProviderError(`${this.executable} is not installed.`, 'PROVIDER_CLI_NOT_INSTALLED', { providerId: this.providerId, failureCategory: 'provider_unavailable', details: diagnostics }); }
@@ -134,9 +148,10 @@ export class CliWorker {
     const diagnostics = await this.diagnostics();
     if (!diagnostics.found) throw new ProviderError(`${this.executable} is not installed.`, 'PROVIDER_CLI_NOT_INSTALLED', { providerId: this.providerId, failureCategory: 'provider_unavailable', details: diagnostics });
     const policy = options.timeouts ?? { startup_ms: 30_000, first_token_ms: options.timeoutMs ?? 90_000, inactivity_ms: 60_000, overall_ms: options.timeoutMs ?? 180_000 };
+    const launch = await launchCommand(diagnostics.resolved_executable, args);
     return new Promise((resolve, reject) => {
       let stdout = ''; let stderr = ''; let settled = false; let sawOutput = false; let inactivityTimer = null;
-      const child = this.spawnProcess(diagnostics.resolved_executable, args, { cwd, env, windowsHide: true, stdio: [typeof options.stdin === 'string' ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
+      const child = this.spawnProcess(launch.command, launch.args, { cwd, env, windowsHide: true, windowsVerbatimArguments: launch.verbatim, stdio: [typeof options.stdin === 'string' ? 'pipe' : 'ignore', 'pipe', 'pipe'] });
       const timers = new Set();
       const timer = (milliseconds, kind) => {
         const handle = setTimeout(() => fail(new ProviderError(`${this.executable} ${kind.replaceAll('_', ' ')} timed out.`, `PROVIDER_${kind.toUpperCase()}_TIMEOUT`, { providerId: this.providerId, retryable: true, failureCategory: 'timeout', details: { timeout_type: kind, timeout_ms: milliseconds } })), milliseconds);

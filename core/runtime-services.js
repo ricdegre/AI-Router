@@ -14,6 +14,8 @@ import { MemoryManager } from '../memory/memory-manager.js';
 import { ProviderRegistry } from '../providers/core/registry.js';
 import { OllamaProvider } from '../providers/ollama/ollama-provider.js';
 import { ApiConnectionProvider } from '../providers/connections/api-connection-provider.js';
+import { CliConnectionProvider } from '../providers/connections/cli-connection-provider.js';
+import { OAuthFlows } from '../providers/connections/auth.js';
 import { ConnectionStore } from './connection-store.js';
 import { CodexSubscriptionProvider } from '../providers/openai/codex-subscription-provider.js';
 import { AntigravityProvider } from '../providers/google/antigravity-provider.js';
@@ -66,7 +68,10 @@ export function createRuntimeServices(config, options = {}) {
   }
   for (const provider of options.providers ?? []) providerRegistry.register(provider);
   const connectionStore = new ConnectionStore(dataRoot);
-  const createConnectionProvider = (connection) => new ApiConnectionProvider(connection, { secretStore, timeoutPolicy: providerTimeouts, fetch: options.connectionFetch });
+  const oauthFlows = options.oauthFlows ?? new OAuthFlows({ fetch: options.connectionFetch });
+  const createConnectionProvider = (connection) => (connection.kind === 'cli'
+    ? new CliConnectionProvider(connection, { dataRoot, worker: options.connectionCliWorker?.(connection) })
+    : new ApiConnectionProvider(connection, { secretStore, timeoutPolicy: providerTimeouts, fetch: options.connectionFetch, oauthFlows, dataRoot, tokenWorker: options.connectionTokenWorker?.(connection) }));
   if (options.registerConnections ?? options.providers === undefined) for (const connection of connectionStore.loadSync()) providerRegistry.register(createConnectionProvider(connection));
   const memoryManager = new MemoryManager(dataRoot);
   const circuitBreaker = new CircuitBreaker(dataRoot);
@@ -89,7 +94,7 @@ export function createRuntimeServices(config, options = {}) {
   const readinessStore = new ReadinessStore(dataRoot);
   const vscodeIntegration = options.vscodeIntegration ?? new VsCodeIntegration({ sourceRoot: config.sourceRoot, readinessStore });
   const dependencies = {
-    projectRegistry, profileRegistry, providerRegistry, connectionStore, createConnectionProvider, secretStore, memoryManager, descriptorStore, attachmentStore, artpAliasStore, artpCompiler,
+    projectRegistry, profileRegistry, providerRegistry, connectionStore, createConnectionProvider, oauthFlows, secretStore, memoryManager, descriptorStore, attachmentStore, artpAliasStore, artpCompiler,
     taskStore, attemptStore, executionPlanStore, recoveryJournal,
     auditLog, projectCoordinator, contextBuilder: new ContextBuilder(memoryManager),
     circuitBreaker, routingLearning, routingPolicy, deterministicRoutingPolicy, decisionEngineConfigStore, decisionUsageStore, triageEngine, profileTestService, readinessStore, vscodeIntegration, providerTimeouts,

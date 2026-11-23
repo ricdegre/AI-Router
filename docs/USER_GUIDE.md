@@ -87,11 +87,11 @@ The router decides by itself; you do not assign models to kinds of task.
 
 ## Add another model
 
-Any model can be added without code: a server on your PC or network (LM Studio, llama.cpp, vLLM, Jan, LocalAI) or a cloud API (OpenRouter, DeepSeek, Groq, Mistral, the OpenAI, Anthropic or Gemini API, and others).
+Any model can be added without code: a server on your PC or network (LM Studio, llama.cpp, vLLM, Jan, LocalAI), a cloud API (OpenRouter, DeepSeek, Groq, Mistral, the OpenAI, Anthropic or Gemini API, and others), an enterprise account (Google Vertex AI, Azure OpenAI, AWS Bedrock) or a command-line agent (Gemini CLI, Qwen Code, or another).
 
 1. In the web panel: **Providers** → **Add connection**. Choose one from **Start from**; the fields fill in. Change the address if your server uses another one. **Add connection**.
 2. **Profiles / Accounts** → **Add profile**, choose the new connection as **Provider** and save.
-3. On the profile, **Connect**: paste the API key (a local server does not ask for one).
+3. On the profile, **Connect**. Depending on the connection: paste the API key, sign in on the service's page, type the code it shows, or nothing at all (local servers, tools you already signed in to such as `gcloud`, `az` or `gh`, and command-line agents).
 4. **Edit** the profile and choose the **Model**. **Test Chat** checks that it answers.
 
 From then on the router can choose it. It starts with no record and learns from results what it is good for. Pay-per-use services only use their free models unless you turn on **Allow metered** in **Settings**.

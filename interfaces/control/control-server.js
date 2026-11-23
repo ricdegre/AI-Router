@@ -73,6 +73,13 @@ export function createControlServer({ api, host = '127.0.0.1', port = 43127, fin
         });
         response.end(content); return;
       }
+      const callback = request.method === 'GET' && url.pathname.match(/^\/oauth\/callback\/([A-Za-z0-9_-]{16,64})$/);
+      if (callback) {
+        const result = await api.oauthCallback(callback[1], url.searchParams);
+        const page = `<!doctype html><meta charset="utf-8"><title>AI Router sign-in</title><body style="font-family:system-ui;padding:40px"><h1>${result.ok ? 'Signed in' : 'Sign-in not finished'}</h1><p>${String(result.message).replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)}</p></body>`;
+        response.writeHead(result.ok ? 200 : 400, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'DENY', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
+        response.end(page); return;
+      }
       if (request.method === 'GET' && url.pathname.startsWith('/api/')) return json(response, 200, await api.handleGet(url.pathname, url.searchParams), nonce);
       if (request.method === 'POST' && url.pathname.startsWith('/api/')) {
         if (origin !== expectedOrigin || request.headers['x-ai-router-control'] !== nonce) throw new AiRouterError('Control request verification failed.', 'CONTROL_VERIFICATION_FAILED');
@@ -114,6 +121,7 @@ export function createControlServer({ api, host = '127.0.0.1', port = 43127, fin
       }
     }
     activePort = server.address().port;
+    api.callbackBase = `http://${host}:${activePort}`;
     return { host, port: activePort, url: `http://${host}:${activePort}` };
   }
 

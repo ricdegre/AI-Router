@@ -6,13 +6,38 @@ A provider is an integration, a profile is one isolated identity/resource, a mod
 
 ## Connections: any local server or cloud API
 
-Any model that is not one of the built-in subscription channels is added as a **connection**. In the control panel open **Providers → Add connection**, choose a preset (or **Other (OpenAI-compatible)**) and adjust any field:
+Any model that is not one of the built-in subscription channels is added as a **connection**. In the control panel open **Providers → Add connection**, choose a preset (or one of the **Other** entries) and adjust any field. A connection is either an **API** (a local server or a cloud service reached over HTTP) or a **command-line agent**.
+
+### Sign-in methods for APIs
+
+| Sign-in | How it works | Stored |
+|---|---|---|
+| None | Local servers on this PC or your network. | Nothing |
+| API key | Pasted once with **Connect** and checked against the service. By default it is sent the way the API format expects (`Authorization: Bearer`, `x-api-key` or `x-goog-api-key`); **Key header** changes it, for example `api-key` for Azure. | The key, encrypted with DPAPI |
+| OAuth sign-in | **Connect** opens the service's own sign-in page (authorization code with PKCE). The page returns to `http://127.0.0.1:<panel port>/oauth/callback/<state>` and AI Router exchanges the code for a token. OpenRouter uses its own variant (JSON exchange that returns a key); standard services need a client ID from an app you register with them. Expired tokens are refreshed when the service gives a refresh token. | The token, encrypted with DPAPI |
+| Device code | **Connect** shows a short code and a link; you type the code on the service's page and AI Router waits for the token. | The token, encrypted with DPAPI |
+| Token from an installed tool | AI Router runs a command you configure (for example `gcloud auth print-access-token`, `az account get-access-token ...`, `gh auth token`) and uses what it prints as a bearer token, kept in memory for the minutes you choose. Sign in to the tool first in a normal terminal. | Nothing |
+| AWS access keys | IAM access key ID and secret (and an optional session token), entered with **Connect**. Requests are signed with AWS Signature Version 4. | The keys, encrypted with DPAPI |
+
+The ChatGPT and Claude subscriptions are not reachable this way: their terms allow them only through their official apps, which AI Router uses through the built-in Codex and Claude Code channels.
+
+### API formats
+
+`openai` (chat/completions, used by most services and local servers), `anthropic` (Messages), `gemini` (generateContent, also on Vertex AI with a token) and `bedrock` (Amazon Bedrock Converse; models are listed from the `bedrock.<region>` host and requests go to `bedrock-runtime.<region>`).
+
+When a service cannot list its models (Vertex AI, Azure deployments, Bedrock inference profiles), type them in **Models (one per line)**. **Models path** points model discovery to another path on the same server (GitHub Models uses `../catalog/models`).
+
+### Command-line agents
+
+A command-line agent (Gemini CLI, Qwen Code, or any other through **Other command-line agent**) signs in with its own login. AI Router runs it in an empty per-profile folder, never inside your project, sends the prompt by standard input, by a temporary file (`{prompt_file}`) or as an argument (`{prompt}`, short prompts only on Windows), and reads its printed answer as plain text or from a JSON field. `{model}` in the arguments becomes the model name; with the model `default` that argument and the flag before it are left out. The answer is an untrusted proposal like any other model's: the Action Mediator checks and applies the file changes. npm-installed tools (`.cmd` shims) are started through Node; other batch files run through `cmd.exe` only when no argument contains a character `cmd.exe` would interpret. API-key environment variables are removed before the agent starts, so it cannot fall back to pay-per-use billing.
+
+### Fields
 
 | Field | Meaning |
 |---|---|
 | Connection ID, Name | How the connection appears in Providers, Profiles and routing. Built-in provider IDs are reserved. |
-| API format | `openai` (chat/completions: most services and local servers), `anthropic` (Messages API) or `gemini` (generateContent). |
-| Authentication | `None` for local servers, `API key` for cloud services. The key is never entered here: it is entered with **Connect** on the profile and stored encrypted with Windows DPAPI. |
+| Type, API format | API or command-line agent; for APIs, one of the formats above. |
+| Sign-in | One of the methods above. Keys, passwords and tokens are never entered here: they are entered with **Connect** on the profile. |
 | Base URL | The API address, for example a server on this PC or on your network. User names, passwords and query strings are rejected. |
 | Location, Cost | `Local, no cost`, `Free`, `Flat-rate plan` or `Pay per use`. Pay-per-use connections get two channels: models whose reported price is zero use the free channel; the rest use the metered channel, which routing skips until **Allow metered** is on. |
 | Starting strength | Only the first guess. The router learns from real results which tasks each model finishes. |
@@ -20,9 +45,9 @@ Any model that is not one of the built-in subscription channels is added as a **
 | Structured output | `JSON schema`, `JSON object` or `Prompt only`, for servers that do not support schemas. The prompt always describes the JSON shape. |
 | Usage path, Extra headers | Optional. A path under the base URL that reports key usage and limits (OpenRouter: `key`), and non-secret headers. Credential-like headers are rejected. |
 
-Presets included: LM Studio, llama.cpp server, vLLM, Jan, LocalAI, OpenRouter, OpenAI API, Anthropic API, Gemini API, DeepSeek, Groq, Mistral, xAI, Together AI, Fireworks AI, Cerebras and Hugging Face. They are only starting values; nothing is special-cased in code.
+Presets included. Local servers: LM Studio, llama.cpp server, vLLM, Jan, LocalAI. Cloud APIs with a key: OpenRouter, OpenAI API, Anthropic API, Gemini API, DeepSeek, Groq, Mistral, xAI, Together AI, Fireworks AI, Cerebras, Hugging Face. Sign-in: OpenRouter (OAuth), GitHub Models (GitHub CLI token). Enterprise: Google Vertex AI (gcloud token), Azure OpenAI (key or Azure CLI token), AWS Bedrock (API key or access keys). Command-line agents: Gemini CLI, Qwen Code. Other: any OpenAI-compatible API, OAuth or device-code API, or command-line agent. They are only starting values; nothing is special-cased in code. Presets whose notes say *Check* were written from the services' documentation and have not been run on a real account yet.
 
-After saving the connection, add a profile for it under **Profiles / Accounts**, click **Connect** (enter the API key, or just confirm for a local server), then edit the profile and choose a discovered model. **Test Connection** validates authentication, reachability and model discovery; **Test Chat** sends only the chosen model, a short message and an output limit, with no tools or project context. Reasoning models may need a larger output limit before they print an answer.
+After saving the connection, add a profile for it under **Profiles / Accounts**, click **Connect** (enter the API key or AWS keys, sign in on the service's page, type the device code, or just confirm for a local server, an installed tool or a command-line agent), then edit the profile and choose a discovered model. **Test Connection** validates authentication, reachability and model discovery; **Test Chat** sends only the chosen model, a short message and an output limit, with no tools or project context. Reasoning models may need a larger output limit before they print an answer.
 
 A connection cannot be deleted while profiles use it. API keys for a pay-per-use service such as the OpenAI or Anthropic API are separate from the ChatGPT and Claude subscriptions, which AI Router reaches only through their official apps.
 
