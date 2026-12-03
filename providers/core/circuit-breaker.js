@@ -9,11 +9,12 @@ export class CircuitBreaker {
     this.filePath = resolveWithin(path.resolve(dataRoot), 'providers', 'circuit-state.json');
     this.failureThreshold = options.failureThreshold ?? 3;
     this.cooldownMs = options.cooldownMs ?? 60_000;
+    this.now = options.now ?? Date.now;
   }
 
   async state() { return readJson(this.filePath, { version: '0.1', circuits: {} }); }
 
-  async canUse(providerId, profileId, modelId, now = Date.now()) {
+  async canUse(providerId, profileId, modelId, now = this.now()) {
     const circuit = (await this.state()).circuits[key(providerId, profileId, modelId)];
     if (!circuit || circuit.status === 'closed') return { allowed: true, status: 'closed' };
     if (circuit.status === 'open' && now >= Date.parse(circuit.cooldown_until)) return { allowed: true, status: 'half-open' };
@@ -26,11 +27,11 @@ export class CircuitBreaker {
       const id = key(providerId, profileId, modelId);
       const circuit = state.circuits[id] ?? { status: 'closed', consecutive_failures: 0 };
       circuit.consecutive_failures += 1;
-      circuit.last_failure_at = new Date().toISOString();
+      circuit.last_failure_at = new Date(this.now()).toISOString();
       circuit.last_failure_category = category;
       if (circuit.consecutive_failures >= this.failureThreshold) {
         circuit.status = 'open';
-        circuit.cooldown_until = new Date(Date.now() + this.cooldownMs).toISOString();
+        circuit.cooldown_until = new Date(this.now() + this.cooldownMs).toISOString();
       }
       state.circuits[id] = circuit;
       outcome = circuit;
@@ -42,7 +43,7 @@ export class CircuitBreaker {
   async recordSuccess(providerId, profileId, modelId) {
     let outcome;
     await updateJsonAtomic(this.filePath, { version: '0.1', circuits: {} }, (state) => {
-      outcome = { status: 'closed', consecutive_failures: 0, last_success_at: new Date().toISOString() };
+      outcome = { status: 'closed', consecutive_failures: 0, last_success_at: new Date(this.now()).toISOString() };
       state.circuits[key(providerId, profileId, modelId)] = outcome;
       return state;
     });

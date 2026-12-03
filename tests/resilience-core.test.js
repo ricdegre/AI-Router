@@ -39,11 +39,15 @@ test('audit log is append-only, filterable, and rejects secret-shaped fields', a
 
 test('circuit breaker opens, exposes half-open cooldown, and recovers on success', async (t) => {
   const root = await temporaryDirectory(t);
-  const circuit = new CircuitBreaker(root, { failureThreshold: 2, cooldownMs: 10 });
+  let clock = Date.parse('2026-01-01T00:00:00Z');
+  const circuit = new CircuitBreaker(root, { failureThreshold: 2, cooldownMs: 60_000, now: () => clock });
   await circuit.recordFailure('provider-a', 'profile-a', 'model-a', 'timeout');
   await circuit.recordFailure('provider-a', 'profile-a', 'model-a', 'timeout');
   assert.equal((await circuit.canUse('provider-a', 'profile-a', 'model-a')).allowed, false);
-  assert.equal((await circuit.canUse('provider-a', 'profile-a', 'model-a', Date.now() + 50)).status, 'half-open');
+  clock += 59_999;
+  assert.equal((await circuit.canUse('provider-a', 'profile-a', 'model-a')).allowed, false);
+  clock += 1;
+  assert.equal((await circuit.canUse('provider-a', 'profile-a', 'model-a')).status, 'half-open');
   await circuit.recordSuccess('provider-a', 'profile-a', 'model-a');
   assert.deepEqual(await circuit.canUse('provider-a', 'profile-a', 'model-a'), { allowed: true, status: 'closed' });
 });
