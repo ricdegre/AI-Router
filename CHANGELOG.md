@@ -2,7 +2,7 @@
 
 AI Router follows Semantic Versioning while pre-1.0. Minor versions may contain protocol or storage changes that require documented migration.
 
-## Unreleased
+## 0.13.0-pre.0 — Connections for any model
 
 - Added more ways to connect: OAuth sign-in with PKCE (OpenRouter preset, or any service with a registered client ID) through a new `/oauth/callback/<state>` page on the control panel, OAuth device code, tokens printed by an installed tool (gcloud, az, gh), AWS access keys with Signature Version 4, a configurable key header (Azure `api-key`), a typed model list, and a models path. New API format: Amazon Bedrock Converse. Presets for GitHub Models, Vertex AI, Azure OpenAI and AWS Bedrock.
 - Added command-line agent connections: any terminal agent signed in with its own login, run in an empty per-profile folder with the prompt by stdin, file or argument, and its answer read as text or a JSON field. Presets for Gemini CLI and Qwen Code.

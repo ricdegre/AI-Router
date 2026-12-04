@@ -1,6 +1,6 @@
 # Security Model
 
-AI Router 0.12.0-pre.0 is a pre-release local execution platform. It is not a general-purpose sandbox and must not be treated as production-ready.
+AI Router 0.13.0-pre.0 is a pre-release local execution platform. It is not a general-purpose sandbox and must not be treated as production-ready.
 
 ## Trust boundaries
 

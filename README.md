@@ -8,6 +8,10 @@ AI Router is a local, provider-independent continuity and routing layer for AI-a
 
 ![Node.js 22+](https://img.shields.io/badge/node-%E2%89%A522-339933) ![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Status: pre-release](https://img.shields.io/badge/status-pre--release-orange) [![Tests](https://github.com/ricdegre/AI-Router/actions/workflows/test.yml/badge.svg)](https://github.com/ricdegre/AI-Router/actions/workflows/test.yml)
 
+![Adding a local model server as a connection from the control panel](docs/img/add-connection.gif)
+
+*Adding a model server from the control panel: choose a starting point, fill in the address, add a profile, connect. The models are discovered from the server.*
+
 ## The problem
 
 AI coding tools keep context inside one private conversation and one account. When that model hits a usage limit, goes down, or is overkill for a small change, you have to ask it for a summary, paste it into another tool, and hope nothing important is lost. Every switch costs time and context.
@@ -159,7 +163,7 @@ The app those tasks produced, with sample data: a printed quote and the quote hi
 
 ## Development status
 
-AI Router 0.12.0-pre.0 is a first-use readiness pre-release and is not yet a production release. VS Code can attach, paste, or drop bounded PNG/JPEG/WebP visual references; automatic routing requires a REAL vision-capable resource and image bytes remain in private runtime storage with a 30-day retention limit. Protocols are explicitly versioned but may require migration before a stable release. See [reinstall and recovery](docs/REINSTALL_AND_RECOVERY.md), [inference profiles](docs/INFERENCE_PROFILES.md), [real provider connections](docs/REAL_PROVIDER_CONNECTIONS.md), [account profiles](docs/ACCOUNT_PROFILES.md), [provider timeouts](docs/PROVIDER_TIMEOUTS.md), [the Decision Engine Protocol](docs/DECISION_ENGINE_PROTOCOL.md), [optional Triage classifier](docs/TRIAGE_CLASSIFIER.md), [routing policy](docs/ROUTING_POLICY.md), [security model](SECURITY.md), [operator guide](docs/OPERATOR_GUIDE.md), and the day-to-day [VS Code usage guide](docs/USER_GUIDE.md).
+AI Router 0.13.0-pre.0 is a first-use readiness pre-release and is not yet a production release. VS Code can attach, paste, or drop bounded PNG/JPEG/WebP visual references; automatic routing requires a REAL vision-capable resource and image bytes remain in private runtime storage with a 30-day retention limit. Protocols are explicitly versioned but may require migration before a stable release. See [reinstall and recovery](docs/REINSTALL_AND_RECOVERY.md), [inference profiles](docs/INFERENCE_PROFILES.md), [real provider connections](docs/REAL_PROVIDER_CONNECTIONS.md), [account profiles](docs/ACCOUNT_PROFILES.md), [provider timeouts](docs/PROVIDER_TIMEOUTS.md), [the Decision Engine Protocol](docs/DECISION_ENGINE_PROTOCOL.md), [optional Triage classifier](docs/TRIAGE_CLASSIFIER.md), [routing policy](docs/ROUTING_POLICY.md), [security model](SECURITY.md), [operator guide](docs/OPERATOR_GUIDE.md), and the day-to-day [VS Code usage guide](docs/USER_GUIDE.md).
 
 ## Known limits
 

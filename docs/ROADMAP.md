@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-11-19, release `0.12.0-pre.0`. This is a pre-release; nothing here is a production claim. `CHANGELOG.md` has the per-release detail.
+Status as of 2026-12-03, release `0.13.0-pre.0`. This is a pre-release; nothing here is a production claim. `CHANGELOG.md` has the per-release detail.
 
 ## Done
 
