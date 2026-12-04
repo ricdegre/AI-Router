@@ -53,7 +53,7 @@ Status as of 2026-11-19, release `0.12.0-pre.0`. This is a pre-release; nothing 
 
 ## Next
 
-- **Connection presets to check on real accounts.** OpenRouter sign-in, GitHub Models, Vertex AI, Azure OpenAI, AWS Bedrock, Gemini CLI and Qwen Code were written from documentation; run each once and correct its preset.
+- **Connection presets to check on real accounts.** GitHub Models, Vertex AI, Azure OpenAI, AWS Bedrock, Gemini CLI and Qwen Code were written from documentation; run each once and correct its preset.
 - **Real end-to-end validation.** Run a real task with fallback between two different subscription providers and cancel a real running task. This consumes quota and needs the owner's approval.
 - **Ollama context window.** `num_ctx` is sized to the prompt but capped at 32,768 tokens even when the model supports more; measure GPU memory before raising it.
 - **Codex timers.** Turns that think for more than 90 seconds before the first token can fail, and a process that dies mid-turn is noticed only at the overall timeout. The overall limit cannot be configured above 300 seconds, which is short for medium tasks on the strongest models.
